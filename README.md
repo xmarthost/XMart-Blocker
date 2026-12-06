@@ -30,6 +30,12 @@ Nothing leaves the TV. Screenshots are analysed in memory and are never stored o
 
 A 3.5 s branded welcome screen is followed by the parent dashboard. TVs get two columns and phones get one; every row works with a TV remote. CI renders the screens with Robolectric (`ScreensTest`) and uploads them as the `screenshots-v…` artifact on every build.
 
+## Android versions
+
+Works on **Android 9 and newer** (TV and phone).
+- Android 11+: the accessibility screenshot API is used, with no extra permission.
+- Android 9 and 10: accessibility screenshots do not exist, so XMart Blocker uses Android's screen capture (MediaProjection) through `CaptureService`. It asks once; tick **"Don't show again"** where offered.
+
 ## Install on the TV (first time)
 
 1. Download the APK: **https://github.com/xmarthost/XMart-Blocker/releases/latest/download/XMart-Blocker.apk** (always the newest version). On the TV the *Downloader* app works well; you can also use a USB drive with a file manager.

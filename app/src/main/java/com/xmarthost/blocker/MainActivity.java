@@ -276,6 +276,13 @@ public class MainActivity extends Activity {
                 battery ? "Allowed. Android will not stop the guard to save battery."
                         : "Recommended. Stops the phone/TV from killing the guard in the background.",
                 battery ? "OK" : "FIX", battery ? ui.good : ui.warn, v -> openBattery()));
+        if (Build.VERSION.SDK_INT < 30) {
+            boolean cap = CaptureService.isRunning();
+            col.addView(ui.settingRow("Screen capture (Android " + Build.VERSION.RELEASE + ")",
+                    cap ? "On. XMart Blocker can see YouTube on this screen."
+                            : "Needed on Android 9/10 to find Shorts. Tick \"Don't show again\" so it is not asked again.",
+                    cap ? "ON" : "ALLOW", cap ? ui.good : ui.warn, v -> askCapture()));
+        }
         if (showAutostart) {
             col.addView(ui.settingRow("Autostart (" + Build.MANUFACTURER + ")",
                     "Allow XMart Blocker in Autostart / Background start so it survives restarts.",
@@ -293,7 +300,7 @@ public class MainActivity extends Activity {
     private void buildProtection(LinearLayout col) {
         col.addView(ui.sectionTitle("Protection"));
         toggle(col, "Block YouTube Shorts", "Close Shorts and go back to the YouTube page.", Prefs.BLOCKING, prefs.blocking());
-        toggle(col, "Show a message", "Show \"Shorts are blocked\" when one is closed.", Prefs.SHOW_MESSAGE, prefs.showMessage());
+        toggle(col, "Show a message", "Show \"XMart Blocker closed a YouTube Short\".", Prefs.SHOW_MESSAGE, prefs.showMessage());
         toggle(col, "TV screen detection", "Needed for the YouTube app on Android TV.", Prefs.SCREEN_DETECTION, prefs.screenDetection());
     }
 
@@ -406,6 +413,22 @@ public class MainActivity extends Activity {
         prefs.unlockFor(UNLOCK_MS);
         if (!tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getPackageName())))) showHelp();
+    }
+
+    private void askCapture() {
+        if (CaptureService.isRunning()) {
+            Toast.makeText(this, "Screen capture is already on", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(this, R.style.DialogTheme)
+                .setTitle("Allow screen capture")
+                .setMessage("On Android 9 and 10, XMart Blocker looks at the screen through Android's screen "
+                        + "capture. Nothing is recorded or sent anywhere.\n\n"
+                        + "On the next screen tick \"Don't show again\" (if shown) and press \"Start now\".\n\n"
+                        + "Urdu: Agli screen par \"Don't show again\" tick karein aur \"Start now\" dabayein.")
+                .setPositiveButton("Continue", (d, w) -> CaptureService.request(this))
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void openBattery() {

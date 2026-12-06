@@ -103,6 +103,15 @@ public class ScreensTest {
         shootFull(c.get(), "tv-full-off");
     }
 
+    /** Android 9 TV: the app must open (no Android 11-only calls on this path). */
+    @Test @Config(sdk = 28, qualifiers = "w960dp-h540dp-land-xhdpi")
+    public void tvMainAndroid9() throws Exception {
+        ActivityController<SplashActivity> sp = Robolectric.buildActivity(SplashActivity.class).setup();
+        assertNotNull(sp.get());
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        shoot(c.get(), "tv-main-android9");
+    }
+
     @Test @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
     public void tvMain() throws Exception {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();

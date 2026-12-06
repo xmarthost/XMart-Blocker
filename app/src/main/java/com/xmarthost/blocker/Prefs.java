@@ -29,6 +29,7 @@ public final class Prefs {
     public static final String TODAY_KEY = "today_key";
     public static final String TODAY_COUNT = "today_count";
     public static final String NOTIF_ASKED = "notif_asked";
+    public static final String CAPTURE_DECLINED_AT = "capture_declined_at";
 
     private final SharedPreferences sp;
 

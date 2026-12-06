@@ -42,12 +42,29 @@ final class Ui {
     static void padForSystemBars(View v) {
         final int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
         v.setOnApplyWindowInsetsListener((view, insets) -> {
-            android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
-                    | android.view.WindowInsets.Type.displayCutout());
-            view.setPadding(l + bars.left, t + bars.top, r + bars.right, b + bars.bottom);
+            int il, it, ir, ib;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                il = bars.left; it = bars.top; ir = bars.right; ib = bars.bottom;
+            } else {
+                il = legacyInset(insets, 0); it = legacyInset(insets, 1);
+                ir = legacyInset(insets, 2); ib = legacyInset(insets, 3);
+            }
+            view.setPadding(l + il, t + it, r + ir, b + ib);
             return insets;
         });
         v.requestApplyInsets();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int legacyInset(android.view.WindowInsets i, int side) {
+        switch (side) {
+            case 0: return i.getSystemWindowInsetLeft();
+            case 1: return i.getSystemWindowInsetTop();
+            case 2: return i.getSystemWindowInsetRight();
+            default: return i.getSystemWindowInsetBottom();
+        }
     }
 
     int dp(float v) {

@@ -19,6 +19,7 @@ import java.nio.ByteBuffer;
  * grid. The heavy downscale runs on the GPU; the CPU only touches a few thousand pixels.
  * Falls back to a CPU copy if the GPU path is unavailable on a device.
  */
+@android.annotation.TargetApi(30)
 final class ScreenSampler implements AutoCloseable {
     private static final int OVERSAMPLE = 4;
 

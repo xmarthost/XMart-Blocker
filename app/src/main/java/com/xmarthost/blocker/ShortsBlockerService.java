@@ -70,6 +70,7 @@ public class ShortsBlockerService extends AccessibilityService {
     private boolean foreground;
     private CharSequence lastFg;
     private long screenBackoffUntil;
+    private long lastCaptureRequestAt;
 
     public static boolean isRunning() {
         return running != null;
@@ -92,6 +93,11 @@ public class ShortsBlockerService extends AccessibilityService {
         DiagLog.log(this, "service: started v" + BuildConfig.VERSION_NAME);
 
         applyKeepAlive();
+        if (Build.VERSION.SDK_INT < 30 && prefs.screenDetection() && !CaptureService.isRunning()
+                && getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) {
+            lastCaptureRequestAt = System.currentTimeMillis();
+            main.postDelayed(() -> CaptureService.request(this), 4000);
+        }
         main.postDelayed(loop, 1000);
         worker.postDelayed(maintenance, 30_000);
     }
@@ -311,7 +317,17 @@ public class ShortsBlockerService extends AccessibilityService {
         if (now - lastActionAt < r.cooldownMs) return interval;
         if (screenshotInFlight || now < screenBackoffUntil) return interval;
 
-        screenshotInFlight = true;
+        if (Build.VERSION.SDK_INT >= 30) {
+            screenshotInFlight = true;
+            takeScreenshotApi30();
+        } else {
+            captureLegacy(r);
+        }
+        return interval;
+    }
+
+    @android.annotation.TargetApi(30)
+    private void takeScreenshotApi30() {
         takeScreenshot(Display.DEFAULT_DISPLAY, workerExecutor, new TakeScreenshotCallback() {
             @Override
             public void onSuccess(ScreenshotResult result) {
@@ -339,12 +355,34 @@ public class ShortsBlockerService extends AccessibilityService {
                 }
             }
         });
-        return interval;
+    }
+
+    /**
+     * Android 9/10: accessibility screenshots do not exist, so use the MediaProjection mirror kept
+     * by CaptureService. Asks for consent when it is not running (at most every 30 minutes).
+     */
+    private void captureLegacy(Rules r) {
+        if (!CaptureService.isRunning()) {
+            long now = System.currentTimeMillis();
+            if (now - lastCaptureRequestAt > 30 * 60_000L) {
+                lastCaptureRequestAt = now;
+                DiagLog.log(this, "capture: asking for screen capture permission");
+                CaptureService.request(this);
+            }
+            return;
+        }
+        worker.post(() -> {
+            try {
+                analyseGrid(CaptureService.grab(r.gridW, r.gridH));
+            } catch (Throwable t) {
+                DiagLog.log(this, "screen: legacy analyse failed " + t);
+            }
+        });
     }
 
     /** Android 11 allows about one accessibility screenshot per second; later versions about three. */
     private static long screenInterval(Rules r) {
-        long min = Build.VERSION.SDK_INT <= 30 ? 1050 : 350;
+        long min = Build.VERSION.SDK_INT == 30 ? 1050 : 350;
         return Math.max(r.screenIntervalMs, min);
     }
 
@@ -376,14 +414,23 @@ public class ShortsBlockerService extends AccessibilityService {
     }
 
     /** Runs on the worker thread. */
+    @android.annotation.TargetApi(30)
     private void analyse(ScreenshotResult result) {
         Rules r = rules;
         if (sampler == null || sampler.width() != r.gridW || sampler.height() != r.gridH) {
             if (sampler != null) sampler.close();
             sampler = new ScreenSampler(r.gridW, r.gridH);
         }
-        int[] grid = sampler.sample(result.getHardwareBuffer(), result.getColorSpace());
-        if (grid == null && prefs.diagnostics()) DiagLog.log(this, "screen: could not read screenshot");
+        analyseGrid(sampler.sample(result.getHardwareBuffer(), result.getColorSpace()));
+    }
+
+    /** Runs on the worker thread. Shared by Android 11+ screenshots and Android 9/10 capture. */
+    private void analyseGrid(int[] grid) {
+        Rules r = rules;
+        if (grid == null) {
+            if (prefs.diagnostics()) DiagLog.log(this, "screen: could not read the screen");
+            return;
+        }
         FrameAnalyzer.Result res;
         synchronized (analyzerLock) {
             res = analyzer.analyze(grid);
