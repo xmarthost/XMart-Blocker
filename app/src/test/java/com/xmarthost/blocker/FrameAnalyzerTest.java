@@ -18,7 +18,7 @@ public class FrameAnalyzerTest {
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 boolean video = x >= x0 * w && x < x1 * w && y >= y0 * h && y < y1 * h;
-                f[y * w + x] = video ? rnd.nextInt(256) : 40 + (x % 7) * 10;
+                f[y * w + x] = video ? rnd.nextInt(256) : 40 + x / 3; // smooth, blurred-looking backdrop
             }
         }
         return f;
@@ -118,7 +118,8 @@ public class FrameAnalyzerTest {
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 boolean video = x >= 0.34 * w && x < 0.66 * w;
-                f[y * w + x] = video ? rnd.nextInt(256) : 60 + ((t * 7 + x + y) % 30); // drift of up to ~30
+                // blurred copy: smooth in space, drifting ~30 levels between samples
+                f[y * w + x] = video ? rnd.nextInt(256) : 60 + (int) (25 * Math.sin((x + y) / 6.0 + t * 1.2));
             }
         }
         return f;
@@ -147,5 +148,49 @@ public class FrameAnalyzerTest {
     @Test public void withoutAlertOneFrameIsNotEnough() {
         FrameAnalyzer a = new FrameAnalyzer(rules);
         assertFalse(a.analyze(uiFrame(0.34, 0.66, false)).shouldBlock);
+    }
+
+    // ---- normal videos that used to be mistaken for Shorts ----
+
+    /** Drama / talk show: a person moves in the middle, the room around them is still but sharp. */
+    @Test public void talkingHeadDramaIsAllowed() {
+        int w = rules.gridW, h = rules.gridH;
+        java.util.Random scene = new java.util.Random(7);
+        int[] room = new int[w * h];
+        for (int i = 0; i < room.length; i++) room[i] = 30 + scene.nextInt(180); // sharp, detailed set
+        FrameAnalyzer a = new FrameAnalyzer(rules);
+        boolean blocked = false;
+        for (int t = 0; t < 12 && !blocked; t++) {
+            int[] f = room.clone();
+            for (int y = 0; y < h; y++)
+                for (int x = (int) (0.36 * w); x < (int) (0.64 * w); x++) f[y * w + x] = rnd.nextInt(256);
+            blocked = a.analyze(f).shouldBlock;
+        }
+        assertFalse(blocked);
+    }
+
+    /** End of a normal video (video layer invisible = black) with end-screen cards left and right. */
+    @Test public void endScreenCardsAreAllowed() {
+        int w = rules.gridW, h = rules.gridH;
+        int[] f = new int[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                boolean card = y > 10 && y < 26 && ((x > 3 && x < 18) || (x > 46 && x < 61));
+                f[y * w + x] = card ? 150 : 1;
+            }
+        assertFalse(staticBlocks(10, f));
+    }
+
+    /** Normal video with the player info panel on the left and "Up next" on the right. */
+    @Test public void playerOverlaysAreAllowed() {
+        int w = rules.gridW, h = rules.gridH;
+        int[] f = new int[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                boolean panel = (x < 20 && y > 4) || (x > 44 && y > 4);
+                boolean seekBar = y == h - 3;
+                f[y * w + x] = seekBar ? 200 : panel ? 40 : 1;
+            }
+        assertFalse(staticBlocks(10, f));
     }
 }

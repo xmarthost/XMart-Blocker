@@ -70,20 +70,23 @@ public final class Rules {
     public int gridH = 36;
     public int motionThreshold = 14;        // luma change (0..255) that counts as motion
     public double colActive = 0.22;         // share of rows moving for a column to be "active"
-    public double minWidth = 0.16;          // allowed width of the moving band (share of screen)
-    public double maxWidth = 0.50;
+    public double minWidth = 0.24;          // a 9:16 Short on a 16:9 TV is ~0.32 of the width
+    public double maxWidth = 0.40;
     public double maxCenterOffset = 0.15;   // band centre must be near the screen centre
     public double maxSideMotion = 0.05;     // the sides of the screen must be (nearly) still
     public double minBandMotion = 0.30;     // the band itself must clearly move
     public double minBandHeight = 0.60;     // moving rows must cover most of the height
-    public int hitsToBlock = 2;             // consecutive positive windows before acting
+    public int hitsToBlock = 3;             // consecutive positive windows before acting
     public int strongMotionThreshold = 45;  // second pass that ignores YouTube TV's blurred backdrop (0 = off)
-    public int alertFrames = 90;            // after a block, ~90 samples where one positive frame is enough
+    public int alertFrames = 20;            // after a block, ~20 samples where one positive frame is enough
+    public int sharpEdgeLuma = 22;          // neighbour difference that counts as a sharp edge
+    public double maxSideEdges = 0.10;      // sides sharper than this are a real scene, not a Short backdrop
+    public double holeMinSideCoverage = 0.6; // share of the sides that must not be black
 
     // Black-hole detector (video layer invisible to screenshots on many TVs)
     public boolean holeDetection = true;
-    public double holeRowFrom = 0.12;       // rows checked for the black column
-    public double holeRowTo = 0.88;
+    public double holeRowFrom = 0.05;       // rows checked for the black column (nearly full height)
+    public double holeRowTo = 0.95;
     public int holeMaxLuma = 9;             // "pure black": darker than YouTube's own dark background
     public int holeMaxStd = 4;
     public int holeTextureLuma = 60;        // side cells this bright count as UI (text, icons)
@@ -144,6 +147,9 @@ public final class Rules {
             hitsToBlock = a.optInt("hitsToBlock", hitsToBlock);
             strongMotionThreshold = a.optInt("strongMotionThreshold", strongMotionThreshold);
             alertFrames = a.optInt("alertFrames", alertFrames);
+            sharpEdgeLuma = a.optInt("sharpEdgeLuma", sharpEdgeLuma);
+            maxSideEdges = a.optDouble("maxSideEdges", maxSideEdges);
+            holeMinSideCoverage = a.optDouble("holeMinSideCoverage", holeMinSideCoverage);
             holeDetection = a.optBoolean("holeDetection", holeDetection);
             holeRowFrom = a.optDouble("holeRowFrom", holeRowFrom);
             holeRowTo = a.optDouble("holeRowTo", holeRowTo);

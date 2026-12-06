@@ -451,7 +451,7 @@ public class ShortsBlockerService extends AccessibilityService {
         DiagLog.log(this, "block: " + how + " (" + why + ")");
         prefs.recordBlock();
         updateNotification();
-        if (prefs.showMessage() && actionsInRow <= 1) toast("Shorts are blocked on this device");
+        if (prefs.showMessage() && actionsInRow <= 1) toast("XMart Blocker closed a YouTube Short");
 
         // Verify shortly after; the tree detector fires again if Shorts is still showing.
         main.postDelayed(this::scanTree, 900);
